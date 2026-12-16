@@ -64,8 +64,7 @@ Full convention: [Baton/ACCESSIBILITY.md](https://github.com/OpenLyceum/Baton/bl
 
 ## Compliance carve-outs
 
-- **Grouped constants.** `SimplifiedMRIConstants.ts` uses topical `as const` objects rather than a
-  flat list of exports, as PhotonInteractions and RelativisticDynamics do.
+None.
 
 ## `package.json` overrides
 
