@@ -1,92 +1,73 @@
-# Implementation notes — Simplified MRI
+# Simplified MRI — Implementation Notes
 
-How the code is put together and why. Physics and the list of changes from PhET: [`model.md`](model.md).
+See the [model](model.md) for units, equations and departures from the Java simulation.
 
-## Layout
+## Architecture
 
-```
-src/
-  SimplifiedMRIConstants.ts   centralized topical `as const` groups (physics, layout, controls, drawing, charts, icons)
-  SimplifiedMRIColors.ts      default and projector profile colours
-  common/
-    TimeModel.ts              template-owned play/pause + elapsed time (options API)
-    SimplifiedMRIButtonOptions.ts, SimplifiedMRIPanel.ts, SimplifiedMRIScreenIcons.ts
-    model/
-      resonancePhysics.ts   pure: Larmor frequency, line shape, population target, real excess
-      NucleusType.ts        EnumerationValue with γ/2π and localized key checked against strings_en.json
-      Nucleus.ts            spin state, relaxation countdown, glyph swing, precession phase
-      Photon.ts             plain mutable object (no Properties)
-      Detector.ts           sliding-window photon count
-      sampleGeometry.ts     NMR grid, head ellipses, tumour lattice
-      ResonanceModel.ts     shared model for NMR and MRI
-    view/
-      ResonanceScreenView.ts  shared play area: coils, chamber, layers, source panel, time controls
-      CoilNode.ts, FieldArrowsNode.ts, NucleusGlyph.ts, NucleiLayer.ts, RadioWavesNode.ts,
-      RadioSourcePanel.ts, MainMagnetPanel.ts, HintNode.ts, controlHelpers.ts,
-      ChartFrameNode.ts, chartUtils.ts (both from PhotonInteractions), nucleusColors.ts
-  nmr/          NMRModel (20-nucleus grid); EnergyLevelDiagram, NMRScreenView
-  mri/          MRIModel (head, tumour, detector); HeadNode, DetectorNode, DetectorPanel,
-                GradientMagnetsPanel, MRIScreenView
-  relaxation/   blochPhysics.ts (pure), Tissue, RelaxationModel; BlochSphereNode,
-                RelaxationChartsNode, createLogTimeControl, RelaxationScreenView
-  preferences/  snapToResonance (?snapToResonance=false)
-```
+`NMRModel` and `MRIModel` extend `ResonanceModel` in `src/common/model/`.
+`sampleGeometry.ts` supplies the initial nucleus specifications. MRI adds a detector
+and inserts or removes tumour nuclei from the observable collection before rebalancing
+the population. NMR leaves the gradient properties at zero. `ResonanceScreenView`
+shares coils, chamber, source and clock controls. The wave/photon switch changes
+rendering while the same photons continue to interact.
 
-## Decisions
+`RelaxationModel` owns a separate rotating-frame vector, lab phase and sample history.
+`blochPhysics.ts` supplies pure rotations, exponential evolution and isochromat
+offsets. `SimplifiedMRIConstants.ts` groups the rendering scales separately from
+the physical inputs. `Tissue` and `NucleusType` key their labels against the English
+locale so missing entries surface at compile time.
 
-- **One model class for NMR and MRI.** PhET's `AbstractMriModule` shared everything but the
-  sample; `ResonanceModel` does the same, taking the nuclei as constructor specs and an optional
-  detector. Gradient Properties exist on both screens and stay at zero on NMR.
-- **Agents become private methods.** PhET's model elements (`ThermalNoise`, `DipoleFlipper`,
-  `PhotonDipoleCollisionAgent`, `CollisionAgent`) are steps of `stepModel`, in a fixed order:
-  emit, move, absorb, relax, thermal noise, glyph motion, detector.
-- **Photons are not Properties, and pools release on Reset All.** Up to a couple of hundred exist at
-  once. The model keeps a plain array; `RadioWavesNode` repositions pooled `Path`s (`incomingPool`,
-  `emittedPool`) each frame. On Reset All, `ResonanceScreenView.reset()` calls
-  `RadioWavesNode.reset()` to dispose and clear both pools so a high-power run does not retain peak
-  allocations for the rest of the session. Removing a nucleus glyph in `NucleiLayer` calls
-  `glyph.disposeSubtree()` so its four child `Path`s are disposed alongside it.
-- **Centralized constants.** Model, layout, control, readout-precision, drawing, chart, tissue,
-  gyromagnetic, and screen-icon constants are grouped into topical `as const` objects in
-  `src/SimplifiedMRIConstants.ts`.
-- **Compile-time checked localized keys.** `NucleusType.key` and `Tissue.key` are typed against
-  `keyof (typeof stringsEn)["common"]["nuclei"]` and
-  `keyof (typeof stringsEn)["relaxation"]["tissues"]`, so `NMRScreenView` and
-  `RelaxationScreenView` index localized `StringProperty` maps without type assertions.
-- **Glyph motion lives in the model.** `Nucleus.step` integrates PhET's damped pendulum
-  (spring 270 s⁻², damping 10.5 s⁻¹, kick 9 rad/s, PhET's constants converted to seconds) with
-  substeps of at most 1/120 s, so the swing does not depend on the frame rate and tests can
-  check it.
-- **Randomness.** All draws use the model's `Random` (default `dotRandom`), never `Math.random`.
-  Tests pass `new Random({ seed })`.
-- **View state on the model.** Wave/photon view, field arrows, precession, head and nuclei
-  visibility and the hint are Properties on the model so Reset All restores them in one place.
-- **Equal-width panels.** `SimplifiedMRIPanel` defaults to `minWidth = CONTROL_WIDTH + 24`, and
-  the right-hand columns are `VBox`es with `stretch: true`.
-- **Log sliders for T1 and T2.** `createLogTimeControl` drives a log10 copy of the time Property,
-  synced both ways; the readout and aria-valuetext show milliseconds. NumberDisplay forbids
-  `numberFormatter` together with `valuePattern`/`decimalPlaces`, so `createNumberControl` passes
-  one set or the other.
-- **Do not bind a node's `visibleProperty` to a model Property and then set `visible`.** The
-  setter writes through to the model. `BlochSphereNode` sets its isochromat layer's visibility
-  each frame and therefore reads the preference instead of binding it.
+## Key design decisions
+
+- **Sweep the photon path.** `stepModel` limits elapsed time to 0.1 s, emits from
+  accumulated fractional photon counts and then moves the beam. `interactAlongPath`
+  sorts circle intersections by entry height. Point sampling misses grazing hits.
+  A stimulated twin inherits the parent's encounter set and can interact farther
+  along the same segment. Append surviving twins after the traversal so they do
+  not also move a second time.
+- **Keep the event order.** Relaxation and thermal flips follow beam motion, then
+  glyph motion, detector expiry and the count update. Only absorption starts a
+  countdown. Incoming and stimulated photons share a path, while relaxation photons
+  bypass the collision loop. Inject a seeded `Random` to reproduce draws, including
+  the random direction of a glyph kick.
+- **Separate spin and display motion.** `Nucleus.step` uses semi-implicit Euler
+  substeps of at most 1/120 s for a damped swing (spring 270 s⁻², damping 10.5 s⁻¹,
+  kick 9 rad/s). The spin changes immediately. Reset keeps the precession phase.
+- **Release peak allocations.** `RadioWavesNode` pools incoming and emitted paths
+  separately. `ResonanceScreenView.reset` clears both pools. `NucleiLayer` disposes
+  the glyph subtree on removal so tumour toggling releases its paths too.
+
+## Pulse timing and plots
+
+The step button advances 0.04 s of playback. Lab phase advances during a pulse,
+but tissue time advances only between pulses. Each animation frame rotates the
+saved starting vector through the elapsed fraction of the captured angle. On
+completion, clear the old trace and record the new origin. The `settingFromTissue`
+guard prevents preset assignments from selecting Custom through the slider listeners.
+
+Each graph uses the smallest available window covering five time constants, capped
+at 20,000 ms. The shared buffer accepts samples at least one six-hundredth of the
+shorter window apart until the longer window ends. This spacing does **not** cap
+the whole array at 600 entries. `RelaxationChartsNode` samples the signal analytically
+between frames to resolve its carrier at fast playback and short T2.
+
+`BlochSphereNode` combines the isochromat toggle with the current display state.
+Assign visibility to the local layer. Binding its visibility directly to the toggle
+would let temporary hiding write back into the user's setting.
+
+## Accessibility
+
+`createLogTimeControl` synchronizes a base-ten logarithmic slider with milliseconds
+in both the visible readout and accessible value. NMR announces entering or leaving
+resonance using the same power and strength test as the energy diagram. MRI announces
+tumour changes and Relaxation announces a pulse. `?snapToResonance=false` disables
+slider snapping on NMR and MRI at launch.
 
 ## Testing
 
-Requires Node >= 26 (`engines.node` / `devEngines.runtime`).
-
-- `tests/resonance.test.ts`: physics functions, sample geometry, populations, gradient field,
-  emission rate, on/off resonance, emitted frequency, slice selection with a gradient,
-  saturation without inversion, detector counts, snap-to, tumour add/remove, reset, glyph swing.
-- `tests/relaxation.test.ts`: pulses, exact relaxation (1/e at T1 and T2, composition of steps,
-  T1 ln 2 zero crossing), isochromat spread, window choice, the model's tissue/custom logic,
-  T2 ≤ T1, a pulse followed by relaxation, reset.
-- `tests/TimeModel.test.ts`: template `TimeModel` play/pause, stepping, and reset.
-- `tests/memory-leak.test.ts`: `describeDisposalLeaks` (`tests/helpers/memoryLeak.ts`) for
-  `TimeModel`, `Detector`, `Nucleus`.
-- Architecture & lint plugins: `npm run test:architecture` (`tests/architecture.node-test.ts`,
-  `tests/biome-plugins.node-test.ts`) and `npm run check:architecture`.
-- Soak & fuzz: `npm run test:soak` (`tests/soak/headless.soak.ts`, `tests/soak/browser.spec.ts`)
-  and `npm run test:fuzz` / `test:fuzz:quick` / `test:fuzz:long` (`tests/fuzz/fuzz.spec.ts`).
-
-Screen models are reachable from the browser console as `phet.joist.sim.screens[i].model`.
+`tests/resonance.test.ts` exercises the seeded populations, geometry, field reversal,
+grazing encounters, local emission frequency, gradient selection, saturation,
+detector arrivals, snapping, tumour changes and glyph motion. `tests/relaxation.test.ts`
+checks pulse rotations, composition of exact steps, inversion recovery, isochromat
+spread, window selection, repeated custom edits, coupled time limits and carrier
+resolution between fast frames.

@@ -1,113 +1,129 @@
-# Model — Simplified MRI
+# Simplified MRI — Model
 
-The physics behind each screen, what is to scale and what is not, and how this port differs from
-PhET's Java original (`mri` 1.08.00, pinned in `Baseline/PhET/mri`). Code: `src/common/model/`,
-`src/relaxation/model/`.
+The first two screens follow individual spin flips. The third follows the average magnetization
+of a tissue. The [implementation notes](implementation-notes.md) explain how the clocks and
+readouts work.
 
-## Units
+## Overview
 
-| Quantity | Unit | Notes |
+**NMR** shows 20 nuclei in a 5 × 4 grid. Select a sample, tune a radio source and watch
+the two energy levels and their populations. **MRI** places hydrogen nuclei in a head.
+Field gradients select a region, and a detector counts emissions with or without a denser
+tumour. **Relaxation** shows a radiofrequency pulse on a Bloch sphere and plots longitudinal
+recovery, transverse decay and a simulated signal.
+
+## Quantities and units
+
+| NMR and MRI control | Range | Initial value |
 |---|---|---|
-| Length | cm | Chamber 24 × 21 cm, origin at its lower-left corner, y up. PhET's 400 × 350 px × 0.06 cm/px. |
-| Time (NMR, MRI) | s | PhET's clock: 12 units per 40 ms frame, so 1 unit = 1/300 s. |
-| Time (Relaxation) | ms of tissue time | Runs at 20, 200 or 1000 ms per second of wall time. |
-| Field | T | |
-| Frequency | MHz | γ is quoted as γ/2π in MHz/T. |
+| Main field $B_0$ | 0–3 T | 0.75 T |
+| Horizontal and vertical field differences (MRI) | 0–0.2 T each | 0 T |
+| Source frequency | 1–130 MHz | 64 MHz |
+| Power | 0–100%, proportional to a rate of 0–125 photons/s | 0% |
 
-## NMR and MRI screens (`ResonanceModel`)
+The chamber is $W=24$ cm wide and $H=21$ cm high. Coordinates increase rightward and
+upward from the lower left. Each gradient control gives the **total field change**
+across the chamber in teslas. The field and local transition frequency are
 
-### Field
+$$
+B(x,y)=B_0+G_x(x/W-1/2)+G_y(y/H-1/2),\qquad
+f_0(x,y)=g|B(x,y)|.
+$$
 
-The main magnet gives a uniform field B0 (0–3 T). Each gradient magnet adds a linear term, zero
-at the chamber centre, with the slider value G the difference between the two edges:
+The model uses positive $g=|\gamma|/(2\pi)$ in MHz/T. The NMR choices are ¹H (42.577,
+the default), ¹⁴N (3.077), ²³Na (11.262), ¹³C (10.708), ¹⁷O (5.772), ³³S (3.272)
+and an unknown sample modelled as ⁶⁵Cu (12.103). A reversed local field reverses the
+display precession while the frequency stays nonnegative.
 
-B(x, y) = B0 + Gx (x − W/2)/W + Gy (y − H/2)/H, with G from 0 to 0.2 T.
+## Resonance and counting
 
-### Resonance
+For detuning $\Delta f=f-f_0$, the line strength is
+$L=\exp[-(\Delta f)^2/(2\sigma^2)]$ with $\sigma=0.35$ MHz.
+The NMR indicator requires power above zero and $L\ge 0.5$. By default, releasing
+a frequency or main-field slider less than 1.5 MHz from centre resonance snaps it
+to resonance if the matching setting is in range. Preferences can disable snapping.
 
-A nucleus at position r resonates at its Larmor frequency f(r) = γ |B(r)|. The sign of B sets the local field direction and the
-direction of display precession. Gyromagnetic ratios
-(|γ|/2π, MHz/T): ¹H 42.577, ¹⁴N 3.077, ²³Na 11.262, ¹³C 10.708, ¹⁷O 5.772, ³³S 3.272, and
-the unknown nucleus ⁶⁵Cu 12.103. (PhET's values, identified by isotope. ¹⁷O's γ is negative;
-only its magnitude matters here.)
+Each photon passing within 1.8 cm of a nucleus has one chance of interaction,
+with probability $0.6L$. An aligned nucleus absorbs the photon, flips to the higher
+level and starts a relaxation timer. An anti-aligned nucleus flips back and sends
+a second photon along the beam by stimulated emission. This cancels any pending timer.
 
-A photon of frequency f gets one interaction roll when its path passes within 1.8 cm of a nucleus,
-with probability
+When a timer expires, the nucleus returns to the lower level and emits to the right
+at its **current local** frequency. Only these photons reach the MRI detector, 4.8 cm
+beyond the chamber. It reports arrivals in the preceding second.
 
-P = 0.6 exp(−(f − f(r))² / 2σ²), σ = 0.35 MHz.
+The target aligned fraction is $0.5+0.4B_0/(3\,\mathrm T)$, rounded to a whole
+number of nuclei after multiplying by the sample size. Changing the main field or
+adding or removing the tumour rebalances the population. Thermal events flip one
+random spin toward the target or, at equality, increase the aligned count by one.
+They clear that spin's timer without emitting. Both waiting times use Gaussian draws
+with standard deviation half the nominal time and a floor of one tenth of it.
+The nominal delay is 0.83 s for relaxation and $1.67[1+5B_0/(3\,\mathrm T)]$ s
+between thermal events.
 
-- An aligned (lower-energy) nucleus absorbs the photon and flips to anti-aligned.
-- An anti-aligned nucleus undergoes stimulated emission: it flips to aligned and a second,
-  identical photon joins the beam.
+## Relaxation
 
-An excited nucleus relaxes after a Gaussian wait (mean 0.83 s, spread 50%, at least 0.083 s) and
-emits a photon toward the detector (+x) at f(r) of its own position.
+At 1.5 T the hydrogen frequency is approximately 63.9 MHz. Magnetization is in units
+of its equilibrium magnitude. A pulse rotates the **current** vector about the
+rotating-frame $x'$ axis by 10–180° (initially 90°). Tissue time pauses during the
+0.6 s animation and restarts at zero when the pulse ends. Slow, normal and fast
+advance by 20, 200 and 1000 ms of tissue time per second of playback.
 
-### Populations
+Between pulses the rotating-frame Bloch solution is
 
-The target fraction of aligned nuclei rises linearly from 0.5 at 0 T to 0.9 at 3 T. Changing B0
-flips random nuclei until the population matches. At random intervals (mean 1.67 s × (1 + 5B0/3 T),
-spread 50%) one nucleus flips toward the target. These thermal flips do not emit.
+$$
+M_{xy}(t)=M_{xy}(0)e^{-t/T_2},\qquad
+M_z(t)=1-[1-M_z(0)]e^{-t/T_1}.
+$$
 
-### Not to scale
+Here $M_{xy}=\sqrt{M_x^2+M_y^2}$. Inversion from equilibrium gives a zero crossing
+at $T_1\ln 2$. A second pulse before recovery starts from a different vector.
 
-- **Population excess.** The real excess at 3 T and 310 K is tanh(hf/2kT) ≈ 1 × 10⁻⁵
-  (`thermalAlignedExcess`, checked in the tests). The sim uses a 90/10 split at 3 T, an 80% fractional excess.
-- **Photon speed.** 18 cm/s, not c.
-- **Relaxation.** 0.83 s, about real T1 for these tissues, but the delay is a random wait, not the
-  exponential recovery the Relaxation screen shows.
-- **Precession.** When shown, nuclei precess at f/40 MHz revolutions per second, about 4 × 10⁷
-  times slower than real. They do keep their relative rates, so a gradient visibly speeds up
-  precession across the head.
-- **Wave view.** The band spacing is 360/f cm (clamped to 2.2–18 cm). Real radio wavelengths at
-  these frequencies are metres.
+| Tissue at 1.5 T | $T_1$ (ms) | $T_2$ (ms) |
+|---|---:|---:|
+| Fat | 340 | 60 |
+| White matter (default) | 880 | 70 |
+| Gray matter | 1120 | 95 |
+| Muscle | 1010 | 45 |
+| Blood | 1440 | 290 |
+| Cerebrospinal fluid | 4000 | 2000 |
+| Custom | 50–5000 | 10–3000 |
 
-### Snap to resonance
+Editing either time selects Custom, adjusts the other time if needed to keep
+$T_2\le T_1$, and returns the vector to equilibrium.
 
-As in PhET, releasing the field or frequency slider within 1.5 MHz of resonance at the chamber
-centre moves it exactly onto resonance. Preferences → Simulation (or `?snapToResonance=false`)
-turns this off.
+## Changes from PhET's Java model
 
-### Detector (MRI)
+| Java behaviour | Change and reason |
+|---|---|
+| Up/down labels and rounded material constants | Aligned and anti-aligned identify the energy ordering. Isotopes have explicit frequency factors. |
+| Emission based on the lower magnet alone | The local field includes both coils and gradients, so emission tracks position. |
+| Absorption alone | Stimulated emission competes with absorption and promotes saturation. |
+| Hard frequency window of about ±3.4 MHz and gradients up to 0.08 T | A narrower Gaussian and larger gradients resolve different regions of the head. |
+| Position-dependent collision probability and repeated overlap tests | Uniform peak probability and one trial per crossing reduce sensitivity to position and frame size. |
+| 45% aligned at zero field | Equal populations at zero field. The wider radio range also makes low-frequency nuclei accessible. |
+| Separate tumour grid | A 1.2 cm lattice skips occupied sites on the 2.4 cm head grid, increasing density without coincident nuclei. |
+| Periodic clearing of detector counts | A sliding window avoids abrupt resets. |
 
-The detector face is 4.8 cm right of the chamber. Every emitted photon reaching it is counted;
-the readout is the count over the last second.
+## Simplifications and assumptions
 
-## Changes from PhET's original
+- The two-level population model exaggerates the proton excess at 3 T to 80%.
+  The equilibrium excess $\tanh[h f_0/(2k_B T)]$ at 310 K is about $10^{-5}$.
+  Individual random waits on these screens do not implement Bloch recovery.
+- Photons move at 18 cm/s. Wave bands are spaced by $360/f$ cm for $f$ in MHz,
+  limited to 2.2–18 cm. Display precession has magnitude $f_0/40$ turns/s.
+  The detector counts idealized rays. There is no image reconstruction or tissue
+  discrimination beyond the added nuclei.
+- Tissue presets are approximate. Lab-frame rotation is slowed to 0.6 turns/s of
+  playback. The signal is $M_{xy}(t)\cos(\omega t)$ with 12 cycles per transverse
+  chart. Twelve illustrative isochromats use midpoint quantiles of a Lorentzian with
+  angular-frequency half-width $1/T_2$. Their static offsets illustrate reversible
+  dephasing. The net vector and plots use intrinsic $T_2$ directly, independently
+  of the arrows.
 
-| PhET 1.08 | This port | Why |
-|---|---|---|
-| Spin states named "down" (lower energy) and "up" | aligned / anti-aligned with the field | PhET's names were the reverse of the glyphs and of the usual convention for protons. |
-| Emitted photons used the lower coil's field, B0/2 | γB at the emitting nucleus | They were emitted at half the absorbed frequency. |
-| Absorption only | absorption and stimulated emission, at equal rates | Resonant RF pumped nearly every nucleus into the upper state (population inversion). Real RF saturates toward 50/50. |
-| Hard window, |Δf| < ε = γ_H·3 T/150·4 ≈ 3.4 MHz | Gaussian line, σ = 0.35 MHz | The window was as wide as the whole gradient spread, so a gradient could barely select a slice. |
-| One absorption roll per frame while overlapping | One roll per photon–nucleus encounter along the photon path | Repeated frames inside the same capture circle no longer create extra rolls, and a step can detect an encounter between its endpoints. |
-| Absorption probability rising with distance from the source | Uniform | PhET's `LinearCollisionProbability` subtracted the absolute y of the nucleus, which reversed the intended attenuation. |
-| Target aligned fraction 0.9(0.5 + 0.5B/3), 45% at 0 T | 0.5 + 0.4B/3 | Equal populations at zero field. |
-| Frequency 10–110 MHz | 1–130 MHz | Nitrogen-14 and sulfur-33 could never reach resonance, and hydrogen above 2.58 T could not either. |
-| Gradient 0–0.08 T | 0–0.2 T | With the narrower line, a stronger gradient makes slices distinct. |
-| Tumour: separate grid, one row of five nuclei | Half-spacing lattice anchored on the head's grid, skipping head positions | No overlapping glyphs; a visibly denser region. |
-| Detector count reset every 0.67 s | Sliding one-second window | Steadier readout. |
-| PhET's screenshot shows 1.98 T with 57.8 MHz | Resonance at γB0 | The screenshot predates 1.08; in the pinned code, `isTransitionMatch` already uses the total field at the centre, γB0. |
+## References
 
-## Relaxation screen (new)
-
-The net magnetization M of a tissue's protons, in units of M0, at 1.5 T (63.9 MHz).
-
-- **RF pulse.** A rotation about the rotating-frame x′ axis by the flip angle α (10–180°),
-  animated over 0.6 s of wall time with the tissue clock held. A real pulse lasts microseconds to
-  milliseconds, much less than T2.
-- **Relaxation.** The exact solution of the Bloch equations with no RF, in the rotating frame:
-  Mxy decays as e^(−t/T2), and Mz recovers as 1 − (1 − Mz(0)) e^(−t/T1). After an inversion
-  (α = 180°), Mz crosses zero at T1 ln 2.
-- **Precession.** In the lab frame, M turns about B0 at 0.6 rev/s of wall time (slowed about
-  10⁸ times). The rotating-frame view removes this.
-- **Isochromats.** Twelve spins with frequency offsets at the quantiles of a Lorentzian of half
-  width 1/T2. The fixed offsets qualitatively illustrate how transverse coherence is lost.
-  In MRI, static frequency offsets produce reversible dephasing that contributes to T2*.
-  The net arrow and the graphs use the exact Bloch solution with intrinsic T2.
-- **Signal.** Mxy cos(ωt), with ω chosen to give 12 oscillations across the transverse graph. The
-  real signal oscillates at 63.9 MHz.
-- **Tissues (1.5 T, ms).** Fat 340/60, white matter 880/70, gray matter 1120/95, muscle 1010/45,
-  blood 1440/290, cerebrospinal fluid 4000/2000. Typical values after Stanisz et al. 2005 and
-  Bojorquez et al. 2017; published values vary by tens of percent. T2 is held at or below T1.
+- PhET, *Simplified MRI*, Java version 1.08.00, [archived source](../../Baseline/PhET/mri).
+- The preset values in `src/SimplifiedMRIConstants.ts` follow the approximate literature
+  values credited in `Tissue.ts` to Stanisz et al., *Magnetic Resonance in Medicine*
+  **54**, 507 (2005), and Bojorquez et al., *Magnetic Resonance Imaging* **35**, 69 (2017).
