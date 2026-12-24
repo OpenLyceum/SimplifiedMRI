@@ -61,6 +61,9 @@ export class RadioWavesNode extends Node {
   private readonly emittedPacketShape: Shape;
   private wavePhase = 0;
 
+  /** Model time (s) at the last redraw. */
+  private drawnTime = 0;
+
   public constructor(model: ResonanceModel, modelViewTransform: ModelViewTransform2, rightEdge: number) {
     super({ pickable: false });
     this.model = model;
@@ -111,12 +114,18 @@ export class RadioWavesNode extends Node {
     this.clipArea = Shape.rect(clipTopLeft.x, clipTopLeft.y, rightEdge - clipTopLeft.x, clipBottom - clipTopLeft.y);
 
     this.children = [bandLayer, this.incomingLayer, this.emittedLayer];
-    this.update(0);
+    this.update();
   }
 
-  /** Redraws the waves and photons; dt (s) advances the wave animation. */
-  public update(dt: number): void {
+  /**
+   * Redraws the waves and photons. The wave advances with the model's clock, so it moves with
+   * the photons on Step Forward as well as on Play.
+   */
+  public update(): void {
     const model = this.model;
+    const time = model.timer.timeProperty.value;
+    const dt = Math.max(0, time - this.drawnTime); // the clock goes back to zero on reset
+    this.drawnTime = time;
     const isWaveView = model.radioViewProperty.value === "wave";
 
     // ── Bands ─────────────────────────────────────────────────────────────────

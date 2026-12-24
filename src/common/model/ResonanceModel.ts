@@ -155,11 +155,21 @@ export class ResonanceModel implements TModel {
     return this.nucleusTypeProperty.value.gyromagneticRatio * this.fieldAt(x, y) * NUCLEUS.PRECESSION_DISPLAY_RATE;
   }
 
+  /** True if either gradient is on, so resonance depends on position. */
+  private get hasGradient(): boolean {
+    return this.horizontalGradientProperty.value !== 0 || this.verticalGradientProperty.value !== 0;
+  }
+
   /**
    * Snaps the frequency onto resonance if it is within RESONANCE.SNAP_WINDOW of it (PhET's
-   * snap-to on slider release). Returns true if it snapped.
+   * snap-to on slider release). Never snaps with a gradient on: the resonance here is the
+   * chamber centre's, and snapping to it would undo the choice of any slice near the centre.
+   * Returns true if it snapped.
    */
   public snapFrequency(): boolean {
+    if (this.hasGradient) {
+      return false;
+    }
     const resonance = this.resonanceFrequencyProperty.value;
     const detuning = Math.abs(this.frequencyProperty.value - resonance);
     if (detuning > 0 && detuning < RESONANCE.SNAP_WINDOW && RADIO.FREQUENCY_RANGE.contains(resonance)) {
@@ -169,12 +179,25 @@ export class ResonanceModel implements TModel {
     return false;
   }
 
-  /** Snaps the main field onto resonance with the source frequency, as snapFrequency does. */
+  /**
+   * Snaps the main field onto resonance with the source frequency, as snapFrequency does. The
+   * field must also be within RESONANCE.FIELD_SNAP_FRACTION of the matching field, because
+   * SNAP_WINDOW alone covers up to a third of the field range for the low-γ nuclei.
+   */
   public snapMainField(): boolean {
+    if (this.hasGradient) {
+      return false;
+    }
     const gamma = this.nucleusTypeProperty.value.gyromagneticRatio;
     const matchingField = this.frequencyProperty.value / gamma;
     const detuning = Math.abs(this.resonanceFrequencyProperty.value - this.frequencyProperty.value);
-    if (detuning > 0 && detuning < RESONANCE.SNAP_WINDOW && MAGNET.MAIN_FIELD_RANGE.contains(matchingField)) {
+    const fieldError = Math.abs(this.mainFieldProperty.value - matchingField);
+    if (
+      detuning > 0 &&
+      detuning < RESONANCE.SNAP_WINDOW &&
+      fieldError < RESONANCE.FIELD_SNAP_FRACTION * matchingField &&
+      MAGNET.MAIN_FIELD_RANGE.contains(matchingField)
+    ) {
       this.mainFieldProperty.value = matchingField;
       return true;
     }
@@ -184,6 +207,7 @@ export class ResonanceModel implements TModel {
   /**
    * Flips randomly chosen nuclei until the aligned count matches the target for the main
    * field (PhET's DeterministicPolicy). Flips made here are thermal: they do not emit.
+   * While paused nothing can swing, so the glyphs go straight to their new orientations.
    */
   public setPopulations(): void {
     const nuclei = [...this.nuclei];
@@ -201,6 +225,11 @@ export class ResonanceModel implements TModel {
       this.thermalFlip(nucleus);
       anti = anti.filter((n) => n !== nucleus);
       aligned.push(nucleus);
+    }
+    if (!this.timer.isPlayingProperty.value) {
+      for (const nucleus of this.nuclei) {
+        nucleus.settle();
+      }
     }
     this.updateAlignedCount();
   }
@@ -325,7 +354,7 @@ export class ResonanceModel implements TModel {
       }
       if (nucleus.isAligned) {
         nucleus.setSpinState("antiAligned", this.random);
-        nucleus.relaxationCountdown = this.drawWait(SPIN.RELAXATION_TIME);
+        nucleus.relaxationCountdown = this.drawRelaxationWait();
         beam.splice(i, 1);
       } else {
         nucleus.relaxationCountdown = null;
@@ -382,6 +411,15 @@ export class ResonanceModel implements TModel {
   private thermalFlip(nucleus: Nucleus): void {
     nucleus.relaxationCountdown = null;
     nucleus.flip(this.random);
+  }
+
+  /**
+   * Exponential waiting time with mean SPIN.RELAXATION_TIME. Spontaneous decay has no memory:
+   * the emission rate depends only on how many nuclei are excited, however often strong RF
+   * flips them and restarts their waits.
+   */
+  private drawRelaxationWait(): number {
+    return -SPIN.RELAXATION_TIME * Math.log(1 - this.random.nextDouble());
   }
 
   /** Gaussian waiting time with mean `mean`, never shorter than MIN_WAIT_FRACTION of it. */

@@ -53,8 +53,8 @@ export class DetectorNode extends Node {
       label.center = viewBounds.center;
     });
 
-    detector.countProperty.link((count) => {
-      glow.opacity = Math.min(1, count / DETECTOR_VIEW.FULL_GLOW_RATE);
+    detector.rateProperty.link((rate) => {
+      glow.opacity = Math.min(1, rate / DETECTOR_VIEW.FULL_GLOW_RATE);
     });
 
     this.children = [stub, bar, glow, label];

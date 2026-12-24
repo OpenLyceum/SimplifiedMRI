@@ -43,7 +43,8 @@
     "addTumor": "Ajouter une tumeur",
     "removeTumor": "Retirer la tumeur",
     "detector": "Détecteur",
-    "detectorRatePattern": "{{count}} photons/s"
+    "detectorRatePattern": "{{rate}} photons/s",
+    "detectorAveragePattern": "Moyenne sur les {{seconds}} dernières s"
   },
   "relaxation": {
     "tissue": "Tissu",
@@ -113,7 +114,7 @@
         "controlArea": "Les commandes règlent le champ principal, les gradients horizontal et vertical, la puissance et la fréquence des ondes radio, et ce qui est affiché. Un bouton ajoute ou retire une tumeur. Les commandes de temps mettent en pause et avancent pas à pas, et Tout réinitialiser recommence.",
         "interactionHint": "Activez un gradient pour que la fréquence de résonance varie à travers la tête, puis réglez la fréquence pour sélectionner une tranche."
       },
-      "currentDetailsPattern": "Champ {{field}} tesla, gradient horizontal {{horizontal}} tesla, gradient vertical {{vertical}} tesla. Ondes radio à {{frequency}} mégahertz, puissance {{power}} pour cent. Le détecteur reçoit {{count}} photons par seconde. {{tumor}}",
+      "currentDetailsPattern": "Champ {{field}} tesla, gradient horizontal {{horizontal}} tesla, gradient vertical {{vertical}} tesla. Ondes radio à {{frequency}} mégahertz, puissance {{power}} pour cent. Le détecteur reçoit en moyenne {{rate}} photons par seconde. {{tumor}}",
       "tumorPresent": "Une tumeur est présente.",
       "tumorAbsent": "Aucune tumeur.",
       "horizontalGradient": "Gradient horizontal",
@@ -137,7 +138,7 @@
       "t1": "T1, temps de relaxation longitudinale",
       "t1Help": "Temps nécessaire pour que l’aimantation dans le sens du champ se rétablisse en grande partie, en millisecondes.",
       "t2": "T2, temps de relaxation transversale",
-      "t2Help": "Temps de décroissance de l’aimantation transversale, et du signal, en millisecondes. Jamais plus long que T1.",
+      "t2Help": "Temps de décroissance de l’aimantation transversale, et du signal, en millisecondes. Cette simulation le garde inférieur ou égal à T1.",
       "flipAngle": "Angle de bascule",
       "flipAngleHelp": "De combien l’impulsion écarte l’aimantation du champ, en degrés.",
       "applyPulse": "Appliquer une impulsion RF",
@@ -154,6 +155,6 @@
   "preferences": {
     "title": "Simulation",
     "snapToResonance": "Aimanter les curseurs sur la résonance",
-    "snapToResonanceDescription": "Relâcher le curseur du champ ou de la fréquence près de la résonance le place exactement en résonance, comme dans l’original de PhET."
+    "snapToResonanceDescription": "Quand vous faites glisser le curseur du champ ou de la fréquence à la souris ou au doigt et le relâchez près de la résonance, il se place exactement en résonance. Les réglages au clavier ne sont jamais ajustés, et rien ne l’est quand un gradient est activé."
   }
 }

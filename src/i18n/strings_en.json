@@ -43,7 +43,8 @@
     "addTumor": "Add tumor",
     "removeTumor": "Remove tumor",
     "detector": "Detector",
-    "detectorRatePattern": "{{count}} photons/s"
+    "detectorRatePattern": "{{rate}} photons/s",
+    "detectorAveragePattern": "Average over the last {{seconds}} s"
   },
   "relaxation": {
     "tissue": "Tissue",
@@ -113,7 +114,7 @@
         "controlArea": "Controls set the main field, the horizontal and vertical gradients, the radio-wave power and frequency, and what is shown. A button adds or removes a tumor. Time controls pause and step the simulation, and Reset All starts over.",
         "interactionHint": "Turn on a gradient so the resonance frequency changes across the head, then tune the frequency to pick out one slice."
       },
-      "currentDetailsPattern": "Field {{field}} tesla, horizontal gradient {{horizontal}} tesla, vertical gradient {{vertical}} tesla. Radio waves at {{frequency}} megahertz, power {{power}} percent. The detector receives {{count}} photons per second. {{tumor}}",
+      "currentDetailsPattern": "Field {{field}} tesla, horizontal gradient {{horizontal}} tesla, vertical gradient {{vertical}} tesla. Radio waves at {{frequency}} megahertz, power {{power}} percent. The detector receives an average of {{rate}} photons per second. {{tumor}}",
       "tumorPresent": "A tumor is present.",
       "tumorAbsent": "No tumor.",
       "horizontalGradient": "Horizontal gradient",
@@ -137,7 +138,7 @@
       "t1": "T1, longitudinal relaxation time",
       "t1Help": "Time for the magnetization along the field to recover most of the way, in milliseconds.",
       "t2": "T2, transverse relaxation time",
-      "t2Help": "Time for the sideways magnetization, and the signal, to decay, in milliseconds. Never longer than T1.",
+      "t2Help": "Time for the sideways magnetization, and the signal, to decay, in milliseconds. This simulation keeps it no longer than T1.",
       "flipAngle": "Flip angle",
       "flipAngleHelp": "How far the pulse tips the magnetization away from the field, in degrees.",
       "applyPulse": "Apply RF pulse",
@@ -154,6 +155,6 @@
   "preferences": {
     "title": "Simulation",
     "snapToResonance": "Snap sliders to resonance",
-    "snapToResonanceDescription": "Releasing the field or frequency slider close to resonance moves it exactly onto resonance, as in PhET's original."
+    "snapToResonanceDescription": "When you drag the field or frequency slider with a mouse or finger and release it close to resonance, it moves exactly onto resonance. Keyboard changes never snap, and nothing snaps while a gradient is on."
   }
 }

@@ -2,8 +2,8 @@
  * RadioSourcePanel.ts
  *
  * PhET's radio-wave source control under the magnet: power on the left, frequency on the
- * right, and the wave/photon view choice in the middle. Releasing the frequency slider
- * near resonance snaps it onto resonance when that preference is on.
+ * right, and the wave/photon view choice in the middle. Releasing the pointer
+ * from the frequency slider near resonance snaps it onto resonance when that preference is on.
  */
 
 import type { TReadOnlyProperty } from "scenerystack/axon";
@@ -40,7 +40,7 @@ export class RadioSourcePanel extends Panel {
       delta: RADIO_CONTROLS.FREQUENCY_DELTA,
       width: RADIO_CONTROLS.SLIDER_WIDTH,
       majorTicks: RADIO_CONTROLS.FREQUENCY_TICKS.map((value) => ({ value, label: `${value}` })),
-      endDrag: () => {
+      endPointerDrag: () => {
         if (snapToResonanceProperty.value) {
           model.snapFrequency();
         }

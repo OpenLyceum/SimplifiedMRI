@@ -2,16 +2,19 @@
  * Detector.ts
  *
  * The MRI screen's receiver coil, drawn as PhET's vertical bar to the right of the chamber.
- * It absorbs every emitted photon that reaches its face and reports how many arrived during
- * the last second (a sliding window, where PhET reset its count every 0.67 s).
+ * It absorbs every emitted photon that reaches its face and reports the average rate over the
+ * last DETECTOR.WINDOW seconds (a sliding window, where PhET reset its count every 0.67 s).
  */
 
-import { NumberProperty } from "scenerystack/axon";
+import { DerivedProperty, NumberProperty } from "scenerystack/axon";
 import { DETECTOR } from "../../SimplifiedMRIConstants.js";
 
 export class Detector {
   /** Photons detected during the last DETECTOR.WINDOW seconds. */
   public readonly countProperty = new NumberProperty(0, { isValidValue: (value) => value >= 0 });
+
+  /** Average arrival rate over the window (photons/s). */
+  public readonly rateProperty = new DerivedProperty([this.countProperty], (count) => count / DETECTOR.WINDOW);
 
   /** Simulation times (s) of the detections still inside the window, oldest first. */
   private readonly detectionTimes: number[] = [];
@@ -41,6 +44,7 @@ export class Detector {
   }
 
   public dispose(): void {
+    this.rateProperty.dispose();
     this.countProperty.dispose();
   }
 }

@@ -29,6 +29,16 @@ function run(model: { stepModel: (dt: number) => void }, seconds: number): void 
   }
 }
 
+/** Mean detector rate (photons/s) over the next `seconds`, read once a second. */
+function averageRate(model: MRIModel, seconds: number): number {
+  let total = 0;
+  for (let i = 0; i < seconds; i++) {
+    run(model, 1);
+    total += model.detector?.rateProperty.value ?? 0;
+  }
+  return total / seconds;
+}
+
 describe("resonance physics", () => {
   it("gives hydrogen 42.58 MHz per tesla", () => {
     expect(larmorFrequency(NucleusType.HYDROGEN_1.gyromagneticRatio, 1)).toBeCloseTo(42.577, 3);
@@ -255,6 +265,70 @@ describe("ResonanceModel", () => {
     expect(maxCount).toBeGreaterThan(0);
   });
 
+  it("does not lose signal as the power rises", () => {
+    const meanRate = (power: number): number => {
+      const model = new MRIModel({ random: seeded(17) });
+      model.powerProperty.value = power;
+      model.frequencyProperty.value = model.resonanceFrequencyProperty.value;
+      run(model, 5);
+      return averageRate(model, 30);
+    };
+    const rates = [10, 40, 100].map(meanRate);
+    expect(rates[1]).toBeGreaterThan(rates[0] ?? Number.NaN);
+    expect(rates[2]).toBeGreaterThan(rates[1] ?? Number.NaN);
+  });
+
+  it("shows the tumour in one detector reading of its slice", () => {
+    // The reading 10 s after choosing the slice at the tumour's height, in five separate runs.
+    const reading = (seed: number, tumorPresent: boolean): number => {
+      const model = new MRIModel({ random: seeded(seed) });
+      model.tumorPresentProperty.value = tumorPresent;
+      model.verticalGradientProperty.value = MAGNET.GRADIENT_RANGE.max;
+      model.powerProperty.value = 50;
+      model.frequencyProperty.value = model.resonanceFrequencyAt(CHAMBER.WIDTH / 2, TUMOR.centerY);
+      run(model, 10);
+      return model.detector?.rateProperty.value ?? 0;
+    };
+    const seeds = [1, 2, 3, 4, 5];
+    const without = seeds.map((seed) => reading(seed, false));
+    const withTumor = seeds.map((seed) => reading(seed, true));
+    expect(Math.min(...withTumor)).toBeGreaterThan(Math.max(...without));
+  });
+
+  it("turns the glyphs at once when the field or the sample changes while paused", () => {
+    const model = new MRIModel({ random: seeded() });
+    run(model, 2);
+    model.timer.isPlayingProperty.value = false;
+    const expectAgreement = (): void => {
+      for (const nucleus of model.nuclei) {
+        expect(nucleus.orientation).toBe(nucleus.isAligned ? 0 : Math.PI);
+      }
+    };
+    model.mainFieldProperty.value = 3;
+    expectAgreement();
+    model.tumorPresentProperty.value = true;
+    expectAgreement();
+  });
+
+  it("never snaps while a gradient is on", () => {
+    const model = new MRIModel({ random: seeded() });
+    model.verticalGradientProperty.value = 0.05;
+    model.frequencyProperty.value = model.resonanceFrequencyProperty.value + 0.5;
+    expect(model.snapFrequency()).toBe(false);
+    expect(model.snapMainField()).toBe(false);
+  });
+
+  it("scales the field snap window with the field for low-γ nuclei", () => {
+    const model = new NMRModel({ random: seeded() });
+    model.nucleusTypeProperty.value = NucleusType.NITROGEN_14;
+    model.frequencyProperty.value = 4.6;
+    const matchingField = 4.6 / NucleusType.NITROGEN_14.gyromagneticRatio;
+    model.mainFieldProperty.value = matchingField * (1 + 2 * RESONANCE.FIELD_SNAP_FRACTION);
+    expect(model.snapMainField()).toBe(false);
+    model.mainFieldProperty.value = matchingField * (1 + RESONANCE.FIELD_SNAP_FRACTION / 2);
+    expect(model.snapMainField()).toBe(true);
+  });
+
   it("snaps onto resonance only within the snap window", () => {
     const model = new NMRModel({ random: seeded() });
     const resonance = model.resonanceFrequencyProperty.value;
@@ -285,13 +359,26 @@ describe("ResonanceModel", () => {
     const initialAligned = model.alignedCountProperty.value;
     model.powerProperty.value = 100;
     model.mainFieldProperty.value = 2;
+    model.frequencyProperty.value = model.resonanceFrequencyProperty.value;
     model.tumorPresentProperty.value = true;
-    run(model, 2);
+    run(model, 4);
+    expect(model.detector?.rateProperty.value).toBeGreaterThan(0);
+    model.horizontalGradientProperty.value = 0.1;
+    model.verticalGradientProperty.value = 0.1;
+    model.radioViewProperty.value = "photon";
+    model.precessionVisibleProperty.value = true;
+    model.headVisibleProperty.value = false;
     model.reset();
     expect(model.photons).toHaveLength(0);
     expect(model.nuclei.length).toBe(headSpecs().length);
     expect(model.alignedCountProperty.value).toBe(initialAligned);
     expect(model.hintVisibleProperty.value).toBe(true);
+    expect(model.detector?.rateProperty.value).toBe(0);
+    expect(model.horizontalGradientProperty.value).toBe(0);
+    expect(model.verticalGradientProperty.value).toBe(0);
+    expect(model.radioViewProperty.value).toBe("wave");
+    expect(model.precessionVisibleProperty.value).toBe(false);
+    expect(model.headVisibleProperty.value).toBe(true);
   });
 
   it("swings a flipped nucleus glyph to its new orientation", () => {

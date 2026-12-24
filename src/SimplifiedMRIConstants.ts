@@ -105,8 +105,11 @@ export const RESONANCE = {
   /** A photon interacts with a nucleus it passes within this distance of (cm). */
   CAPTURE_RADIUS: 1.8,
 
-  /** Releasing a slider within this many MHz of resonance snaps it onto resonance. */
-  SNAP_WINDOW: 1.5,
+  /** Releasing a slider within this many MHz (three line widths) of resonance snaps it there. */
+  SNAP_WINDOW: 1.05,
+
+  /** The field slider must also be within this fraction of the matching field to snap. */
+  FIELD_SNAP_FRACTION: 0.03,
 
   /** Line strength above which the energy diagram reports "on resonance". */
   INDICATOR_THRESHOLD: 0.5,
@@ -125,16 +128,19 @@ export const SPIN = {
   ALIGNED_FRACTION_AT_ZERO_FIELD: 0.5,
   ALIGNED_FRACTION_AT_MAX_FIELD: 0.9,
 
-  /** Mean time an excited nucleus waits before relaxing and emitting (s). PhET: 250 × 12 ms / 3.6. */
-  RELAXATION_TIME: 0.83,
+  /**
+   * Mean time an excited nucleus waits before relaxing and emitting (s). PhET's was 0.83 s;
+   * the shorter time raises the count from one slice of the head enough to show the tumour.
+   */
+  RELAXATION_TIME: 0.5,
 
   /** Mean interval between thermal flips at zero field (s); grows with field as in PhET. */
   THERMAL_FLIP_INTERVAL: 1.67,
 
-  /** Relative spread (standard deviation / mean) of the random waiting times. */
+  /** Relative spread (standard deviation / mean) of the random waits between thermal flips. */
   WAIT_SPREAD: 0.5,
 
-  /** Shortest relaxation wait, as a fraction of the mean, so a Gaussian draw never goes negative. */
+  /** Shortest thermal wait, as a fraction of the mean, so a Gaussian draw never goes negative. */
   MIN_WAIT_FRACTION: 0.1,
 } as const;
 
@@ -202,8 +208,11 @@ export const DETECTOR = {
   OVERHANG_TOP: 1.2,
   OVERHANG_BOTTOM: 1.2,
 
-  /** Counts are reported over a sliding window of this length (s). */
-  WINDOW: 1,
+  /**
+   * The rate is averaged over a sliding window of this length (s). One slice sends only a few
+   * photons per second, so a shorter window would bury the tumour's extra ones in random noise.
+   */
+  WINDOW: 5,
 } as const;
 
 /** The Relaxation screen. Tissue time is in milliseconds. */
@@ -412,9 +421,9 @@ export const MRI_LAYOUT = {
   PANEL_SPACING: 6,
 } as const;
 
-/** Detector drawing (px), label height fraction, and full-glow count per detector window. */
+/** Detector drawing (px), label height fraction, and full-glow rate (photons/s). */
 export const DETECTOR_VIEW = {
-  FULL_GLOW_RATE: 30,
+  FULL_GLOW_RATE: 25,
   LINE_WIDTH: 1.5,
   STUB_HALF_HEIGHT: 8,
   STUB_WIDTH: 12,
@@ -422,12 +431,17 @@ export const DETECTOR_VIEW = {
   LABEL_HEIGHT_FACTOR: 0.6,
 } as const;
 
-/** Detector readout layout (px) and full-scale count per detector window. */
+/**
+ * Detector readout layout (px) and full-scale rate (photons/s). The scale suits a single slice;
+ * the whole head at high power, with no gradient, fills the bar.
+ */
 export const DETECTOR_PANEL = {
-  FULL_SCALE_RATE: 40,
+  FULL_SCALE_RATE: 25,
   BAR_HEIGHT: 10,
   READOUT_WIDTH: 110,
   BAR_WIDTH_INSET: 120,
+  TITLE_WIDTH: 85,
+  NOTE_WIDTH: 155,
   PANEL_SPACING: 6,
   READOUT_SPACING: 10,
 } as const;
@@ -516,6 +530,12 @@ export const ENERGY_DIAGRAM = {
   SQUIGGLE_X: 42,
   LEVEL_LEFT: 62,
 
+  /** Room for the count at the right end of each level. */
+  COUNT_WIDTH: 22,
+
+  /** Least distance between the two rows of icons, so neither hides the other. */
+  MIN_ICON_ROW_SEPARATION: 18,
+
   ICON_RADIUS: 6,
   AXIS_HEAD_SIZE: 8,
   AXIS_TAIL_WIDTH: 1.5,
@@ -524,7 +544,6 @@ export const ENERGY_DIAGRAM = {
   LEVEL_HEIGHT_INSET: 30,
   LOWER_LEVEL_INSET: 12,
   RESONANT_LINE_WIDTH: 3,
-  MIN_READOUT_Y: 14,
   MAX_WAVE_CYCLES: 9,
   WAVE_SEGMENTS: 60,
   WAVE_AMPLITUDE: 5,
@@ -720,6 +739,7 @@ export const READOUT_PRECISION = {
   GRADIENT: 3,
   FREQUENCY: 1,
   POWER: 0,
+  DETECTOR_RATE: 1,
   MAGNETIZATION: 2,
   RELAXATION_FIELD: 1,
   FLIP_ANGLE: 0,

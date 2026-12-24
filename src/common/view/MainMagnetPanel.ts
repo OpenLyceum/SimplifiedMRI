@@ -1,8 +1,8 @@
 /**
  * MainMagnetPanel.ts
  *
- * The main-magnet field control (PhET's "Main Magnet" panel, 0–3 T). Releasing the slider
- * near resonance snaps the field onto resonance when that preference is on.
+ * The main-magnet field control (PhET's "Main Magnet" panel, 0–3 T). Releasing the
+ * pointer from the slider near resonance snaps the field onto resonance when that preference is on.
  */
 
 import type { TReadOnlyProperty } from "scenerystack/axon";
@@ -26,7 +26,7 @@ export class MainMagnetPanel extends SimplifiedMRIPanel {
       decimalPlaces: READOUT_PRECISION.FIELD,
       delta: MAIN_FIELD_CONTROL.DELTA,
       majorTicks: MAIN_FIELD_CONTROL.MAJOR_TICKS.map((value) => ({ value, label: `${value}` })),
-      endDrag: () => {
+      endPointerDrag: () => {
         if (snapToResonanceProperty.value) {
           model.snapMainField();
         }

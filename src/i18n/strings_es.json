@@ -43,7 +43,8 @@
     "addTumor": "Añadir tumor",
     "removeTumor": "Quitar tumor",
     "detector": "Detector",
-    "detectorRatePattern": "{{count}} fotones/s"
+    "detectorRatePattern": "{{rate}} fotones/s",
+    "detectorAveragePattern": "Promedio de los últimos {{seconds}} s"
   },
   "relaxation": {
     "tissue": "Tejido",
@@ -113,7 +114,7 @@
         "controlArea": "Los controles ajustan el campo principal, los gradientes horizontal y vertical, la potencia y la frecuencia de las ondas de radio y lo que se muestra. Un botón añade o quita un tumor. Los controles de tiempo pausan y avanzan paso a paso, y Restablecer todo vuelve a empezar.",
         "interactionHint": "Activa un gradiente para que la frecuencia de resonancia cambie a lo largo de la cabeza y luego ajusta la frecuencia para seleccionar un corte."
       },
-      "currentDetailsPattern": "Campo {{field}} tesla, gradiente horizontal {{horizontal}} tesla, gradiente vertical {{vertical}} tesla. Ondas de radio a {{frequency}} megahercios, potencia {{power}} por ciento. El detector recibe {{count}} fotones por segundo. {{tumor}}",
+      "currentDetailsPattern": "Campo {{field}} tesla, gradiente horizontal {{horizontal}} tesla, gradiente vertical {{vertical}} tesla. Ondas de radio a {{frequency}} megahercios, potencia {{power}} por ciento. El detector recibe un promedio de {{rate}} fotones por segundo. {{tumor}}",
       "tumorPresent": "Hay un tumor.",
       "tumorAbsent": "No hay tumor.",
       "horizontalGradient": "Gradiente horizontal",
@@ -137,7 +138,7 @@
       "t1": "T1, tiempo de relajación longitudinal",
       "t1Help": "Tiempo para que la magnetización en el sentido del campo se recupere en gran parte, en milisegundos.",
       "t2": "T2, tiempo de relajación transversal",
-      "t2Help": "Tiempo en que decae la magnetización transversal, y la señal, en milisegundos. Nunca es mayor que T1.",
+      "t2Help": "Tiempo en que decae la magnetización transversal, y la señal, en milisegundos. Esta simulación no permite que sea mayor que T1.",
       "flipAngle": "Ángulo de inclinación",
       "flipAngleHelp": "Cuánto inclina el pulso la magnetización respecto al campo, en grados.",
       "applyPulse": "Aplicar pulso de RF",
@@ -154,6 +155,6 @@
   "preferences": {
     "title": "Simulación",
     "snapToResonance": "Ajustar los controles a la resonancia",
-    "snapToResonanceDescription": "Al soltar el control del campo o de la frecuencia cerca de la resonancia, se coloca exactamente en resonancia, como en el original de PhET."
+    "snapToResonanceDescription": "Al arrastrar el control del campo o de la frecuencia con el ratón o el dedo y soltarlo cerca de la resonancia, se coloca exactamente en resonancia. Los cambios con el teclado nunca se ajustan, y nada se ajusta con un gradiente activado."
   }
 }

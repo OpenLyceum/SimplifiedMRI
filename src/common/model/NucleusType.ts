@@ -6,7 +6,11 @@
  * oxygen-17, sulfur-33, and an unknown nucleus (copper-65) for students to identify.
  *
  * Values are magnitudes in MHz/T. Oxygen-17's γ is negative (it precesses the other way);
- * the sim uses only |γ|, which sets the resonance frequency.
+ * the sim uses only |γ|, which sets the resonance frequency, and calls the lower level
+ * "aligned" for every nucleus. For oxygen-17 the lower level really points against the field.
+ *
+ * Only hydrogen-1 and carbon-13 have spin 1/2. The others have more than two levels, but the
+ * sim gives every nucleus two (see doc/model.md).
  */
 
 import { Enumeration, EnumerationValue } from "scenerystack/phet-core";

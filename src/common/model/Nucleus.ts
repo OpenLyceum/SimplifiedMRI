@@ -106,12 +106,17 @@ export class Nucleus {
     }
   }
 
+  /** Puts the glyph at rest along its spin state, for changes made while the model is paused. */
+  public settle(): void {
+    this.orientation = Nucleus.targetOrientation(this.spinStateProperty.value);
+    this.angularVelocity = 0;
+  }
+
   /** Restores the initial spin state with the glyph at rest. The precession phase is kept. */
   public reset(): void {
     this.spinStateProperty.value = this.initialSpinState;
     this.relaxationCountdown = null;
-    this.orientation = Nucleus.targetOrientation(this.initialSpinState);
-    this.angularVelocity = 0;
+    this.settle();
   }
 
   public dispose(): void {

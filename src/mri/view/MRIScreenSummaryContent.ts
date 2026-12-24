@@ -16,7 +16,7 @@ import type { MRIModel } from "../model/MRIModel.js";
 export class MRIScreenSummaryContent extends ScreenSummaryContent {
   public constructor(model: MRIModel) {
     const a11y = StringManager.getInstance().getMRIA11yStrings();
-    const countProperty = model.detector?.countProperty ?? model.alignedCountProperty;
+    const rateProperty = model.detector?.rateProperty ?? model.alignedCountProperty;
     const currentDetailsProperty = new DerivedProperty(
       [
         a11y.currentDetailsPatternStringProperty,
@@ -27,17 +27,17 @@ export class MRIScreenSummaryContent extends ScreenSummaryContent {
         model.verticalGradientProperty,
         model.frequencyProperty,
         model.powerProperty,
-        countProperty,
+        rateProperty,
         model.tumorPresentProperty,
       ],
-      (pattern, present, absent, field, horizontal, vertical, frequency, power, count, tumor) =>
+      (pattern, present, absent, field, horizontal, vertical, frequency, power, rate, tumor) =>
         StringUtils.fillIn(pattern, {
           field: toFixed(field, READOUT_PRECISION.FIELD),
           horizontal: toFixed(horizontal, READOUT_PRECISION.GRADIENT),
           vertical: toFixed(vertical, READOUT_PRECISION.GRADIENT),
           frequency: toFixed(frequency, READOUT_PRECISION.FREQUENCY),
           power: toFixed(power, READOUT_PRECISION.POWER),
-          count,
+          rate: toFixed(rate, READOUT_PRECISION.DETECTOR_RATE),
           tumor: tumor ? present : absent,
         }),
     );

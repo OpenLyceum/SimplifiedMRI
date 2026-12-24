@@ -5,12 +5,14 @@
  * icon on each level for every nucleus in that state, and beside them a radio-wave
  * "squiggle" whose height is the photon energy hf. When the squiggle reaches exactly from
  * the lower level to the upper one the source is on resonance, and the levels turn green.
+ * The number at the end of each level counts its nuclei. When the levels are too close for two
+ * rows of icons, the upper row stays a fixed distance above the lower one.
  *
  * Energies are drawn to one scale: hydrogen at 3 T (127.7 MHz) spans the full height.
  */
 
 import { Multilink } from "scenerystack/axon";
-import { roundSymmetric } from "scenerystack/dot";
+import { roundSymmetric, Vector2 } from "scenerystack/dot";
 import { Shape } from "scenerystack/kite";
 import { Line, Node, Path, Text, VBox } from "scenerystack/scenery";
 import { ArrowNode } from "scenerystack/scenery-phet";
@@ -30,7 +32,8 @@ export class EnergyLevelDiagram extends VBox {
   public constructor(model: NMRModel) {
     const strings = StringManager.getInstance().getCommonStrings();
     const diagram = new Node();
-    const levelWidth = CONTROL_WIDTH - ENERGY_DIAGRAM.LEVEL_LEFT;
+    const levelRight = CONTROL_WIDTH - ENERGY_DIAGRAM.COUNT_WIDTH;
+    const levelWidth = levelRight - ENERGY_DIAGRAM.LEVEL_LEFT;
 
     // Energy axis.
     const axis = new ArrowNode(ENERGY_DIAGRAM.AXIS_X, ENERGY_DIAGRAM.HEIGHT, ENERGY_DIAGRAM.AXIS_X, 0, {
@@ -51,10 +54,10 @@ export class EnergyLevelDiagram extends VBox {
       axisLabel.centerY = ENERGY_DIAGRAM.HEIGHT / 2;
     });
 
-    const lowerLine = new Line(ENERGY_DIAGRAM.LEVEL_LEFT, 0, CONTROL_WIDTH, 0, {
+    const lowerLine = new Line(ENERGY_DIAGRAM.LEVEL_LEFT, 0, levelRight, 0, {
       lineWidth: ENERGY_DIAGRAM.LINE_WIDTH,
     });
-    const upperLine = new Line(ENERGY_DIAGRAM.LEVEL_LEFT, 0, CONTROL_WIDTH, 0, {
+    const upperLine = new Line(ENERGY_DIAGRAM.LEVEL_LEFT, 0, levelRight, 0, {
       lineWidth: ENERGY_DIAGRAM.LINE_WIDTH,
     });
     const squiggle = new Path(null, {
@@ -66,6 +69,10 @@ export class EnergyLevelDiagram extends VBox {
       fill: SimplifiedMRIColors.energyLevelResonantColorProperty,
       maxWidth: levelWidth,
     });
+
+    const countOptions = { font: FONTS.READOUT_VALUE, fill: SimplifiedMRIColors.textColorProperty };
+    const lowerCount = new Text("", countOptions);
+    const upperCount = new Text("", countOptions);
 
     // One icon per nucleus on each level; only the right number are shown.
     const count = model.nuclei.length;
@@ -87,7 +94,17 @@ export class EnergyLevelDiagram extends VBox {
       (levelWidth - 2 * ENERGY_DIAGRAM.ICON_RADIUS) / Math.max(1, count - 1),
     );
 
-    diagram.children = [axis, axisLabel, lowerLine, upperLine, squiggle, iconLayer, resonanceText];
+    diagram.children = [
+      axis,
+      axisLabel,
+      lowerLine,
+      upperLine,
+      squiggle,
+      iconLayer,
+      lowerCount,
+      upperCount,
+      resonanceText,
+    ];
 
     Multilink.multilink(
       [
@@ -102,22 +119,32 @@ export class EnergyLevelDiagram extends VBox {
         const gap = (ENERGY_DIAGRAM.HEIGHT - ENERGY_DIAGRAM.LEVEL_HEIGHT_INSET) * (resonance / FULL_SCALE);
         const lowerY = ENERGY_DIAGRAM.HEIGHT - ENERGY_DIAGRAM.LOWER_LEVEL_INSET;
         const upperY = lowerY - gap;
+        const iconOffset = ENERGY_DIAGRAM.ICON_RADIUS * ENERGY_DIAGRAM.ICON_Y_FACTOR;
+        const lowerIconY = lowerY - iconOffset;
+        const upperIconY = Math.min(upperY - iconOffset, lowerIconY - ENERGY_DIAGRAM.MIN_ICON_ROW_SEPARATION);
         const onResonance = strength >= RESONANCE.INDICATOR_THRESHOLD && power > 0;
         const levelColor = onResonance
           ? SimplifiedMRIColors.energyLevelResonantColorProperty
           : SimplifiedMRIColors.energyLevelColorProperty;
-        lowerLine.setLine(ENERGY_DIAGRAM.LEVEL_LEFT, lowerY, CONTROL_WIDTH, lowerY);
-        upperLine.setLine(ENERGY_DIAGRAM.LEVEL_LEFT, upperY, CONTROL_WIDTH, upperY);
+        lowerLine.setLine(ENERGY_DIAGRAM.LEVEL_LEFT, lowerY, levelRight, lowerY);
+        upperLine.setLine(ENERGY_DIAGRAM.LEVEL_LEFT, upperY, levelRight, upperY);
         lowerLine.stroke = levelColor;
         upperLine.stroke = levelColor;
         lowerLine.lineWidth = onResonance ? ENERGY_DIAGRAM.RESONANT_LINE_WIDTH : ENERGY_DIAGRAM.LINE_WIDTH;
         upperLine.lineWidth = onResonance ? ENERGY_DIAGRAM.RESONANT_LINE_WIDTH : ENERGY_DIAGRAM.LINE_WIDTH;
         resonanceText.visible = onResonance;
-        resonanceText.right = CONTROL_WIDTH;
-        resonanceText.bottom = Math.max(
-          ENERGY_DIAGRAM.MIN_READOUT_Y,
-          upperY - 2 * ENERGY_DIAGRAM.ICON_RADIUS - ENERGY_DIAGRAM.LABEL_GAP,
-        );
+        resonanceText.right = levelRight;
+        resonanceText.bottom = upperIconY - ENERGY_DIAGRAM.ICON_RADIUS - ENERGY_DIAGRAM.LABEL_GAP;
+        if (resonanceText.top < 0) {
+          // No room above the upper level at high fields.
+          resonanceText.top = upperY + ENERGY_DIAGRAM.LABEL_GAP;
+        }
+        lowerCount.string = `${aligned}`;
+        upperCount.string = `${count - aligned}`;
+        lowerCount.left = levelRight + ENERGY_DIAGRAM.LABEL_GAP;
+        upperCount.left = levelRight + ENERGY_DIAGRAM.LABEL_GAP;
+        lowerCount.centerY = lowerIconY;
+        upperCount.centerY = upperIconY;
 
         // Squiggle from the lower level up by the photon energy; more wiggles at higher f.
         const height = (ENERGY_DIAGRAM.HEIGHT - ENERGY_DIAGRAM.LEVEL_HEIGHT_INSET) * (frequency / FULL_SCALE);
@@ -152,14 +179,8 @@ export class EnergyLevelDiagram extends VBox {
           upper.visible = i < count - aligned;
           lower.setBodyFill(fill);
           upper.setBodyFill(fill);
-          lower.translation = lower.translation.setXY(
-            x,
-            lowerY - ENERGY_DIAGRAM.ICON_RADIUS * ENERGY_DIAGRAM.ICON_Y_FACTOR,
-          );
-          upper.translation = upper.translation.setXY(
-            x,
-            upperY - ENERGY_DIAGRAM.ICON_RADIUS * ENERGY_DIAGRAM.ICON_Y_FACTOR,
-          );
+          lower.translation = new Vector2(x, lowerIconY);
+          upper.translation = new Vector2(x, upperIconY);
         }
       },
     );

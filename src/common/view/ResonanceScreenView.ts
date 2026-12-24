@@ -187,8 +187,8 @@ export abstract class ResonanceScreenView extends ScreenView {
     this.radioWavesNode.reset();
   }
 
-  public override step(dt: number): void {
+  public override step(_dt: number): void {
     this.nucleiLayer.update();
-    this.radioWavesNode.update(this.model.timer.isPlayingProperty.value ? dt : 0);
+    this.radioWavesNode.update();
   }
 }

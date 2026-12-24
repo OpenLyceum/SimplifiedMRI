@@ -7,7 +7,7 @@
 
 import type { PhetioProperty, TReadOnlyProperty } from "scenerystack/axon";
 import { Dimension2, type Range } from "scenerystack/dot";
-import { type Node, RichText, Text } from "scenerystack/scenery";
+import { type Node, RichText, type SceneryEvent, Text } from "scenerystack/scenery";
 import { NumberControl } from "scenerystack/scenery-phet";
 import { Checkbox, RectangularPushButton, VerticalAquaRadioButtonGroup } from "scenerystack/sun";
 import SimplifiedMRIColors from "../../SimplifiedMRIColors.js";
@@ -27,8 +27,11 @@ export type NumberControlConfig = {
   /** Major ticks to label under the slider. */
   majorTicks?: readonly { value: number; label: string }[];
 
-  /** Called when a slider drag (or keyboard adjustment) ends. */
-  endDrag?: () => void;
+  /**
+   * Called when a mouse or touch drag of the slider ends. The slider's own endDrag also fires
+   * on every key release, where adjusting the value would undo small keyboard steps.
+   */
+  endPointerDrag?: () => void;
   width?: number;
 
   /** Formats the readout instead of valuePatternProperty (for a log-scale slider). */
@@ -81,7 +84,12 @@ export const createNumberControl = (
       trackFillEnabled: SimplifiedMRIColors.textColorProperty,
       majorTickLength: CONTROLS.TICK_LENGTH,
       majorTickStroke: SimplifiedMRIColors.textColorProperty,
-      ...(config.endDrag ? { endDrag: config.endDrag } : {}),
+      endDrag: (event: SceneryEvent | null) => {
+        // The event is null when the drag was interrupted.
+        if (event && !event.isFromPDOM()) {
+          config.endPointerDrag?.();
+        }
+      },
       ...(config.ariaValueText
         ? { pdomCreateAriaValueText: (_mapped: number, value: number) => config.ariaValueText?.(value) ?? "" }
         : {}),
