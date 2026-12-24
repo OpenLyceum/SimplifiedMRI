@@ -30,16 +30,22 @@ import {
   EQUILIBRIUM,
   isochromatOffsets,
   type Magnetization,
+  precessIsochromat,
   relax,
   rotateAboutX,
   transverseMagnitude,
 } from "./blochPhysics.js";
 import { Tissue } from "./Tissue.js";
 
-/** One recorded point of the relaxation curves. */
-export type RelaxationSample = { readonly t: number; readonly mz: number; readonly mxy: number };
+/** One recorded point of the longitudinal curve. */
+export type RelaxationSample = { readonly t: number; readonly mz: number };
 
 const DEFAULT_TISSUE = Tissue.WHITE_MATTER;
+
+const EQUILIBRIUM_ISOCHROMATS: readonly Magnetization[] = Array.from(
+  { length: RELAXATION.ISOCHROMAT_COUNT },
+  () => EQUILIBRIUM,
+);
 
 export class RelaxationModel implements TModel {
   public readonly timer = new TimeModel({ initiallyPlaying: true });
@@ -86,16 +92,16 @@ export class RelaxationModel implements TModel {
   /** Tissue time since the last pulse ended (ms), or null before any pulse. */
   public tissueTime: number | null = null;
 
-  /** Transverse direction (rad, in the rotating frame) right after the last pulse. */
-  public isochromatBasePhase = -Math.PI / 2;
-
   /**
-   * |Mxy| right after the last pulse: the most each spin can be tipped from the field.
-   * Zero after a 180° pulse, which leaves no transverse coherence to dephase.
+   * The illustrative spins, in the rotating frame. Each keeps its own direction through every
+   * pulse, so a 180° pulse reverses their order and they come back together as a spin echo.
    */
+  public isochromats: readonly Magnetization[] = EQUILIBRIUM_ISOCHROMATS;
+
+  /** |Mxy| right after the last pulse, where the transverse curves start. */
   public pulseTransverse = 0;
 
-  /** Recorded curves since the last pulse. */
+  /** Recorded longitudinal curve since the last pulse. */
   public readonly samples: RelaxationSample[] = [];
 
   /** Increments whenever `samples` changes, so the charts know to redraw. */
@@ -103,6 +109,7 @@ export class RelaxationModel implements TModel {
 
   private pulseProgress = 0;
   private pulseStart: Magnetization = EQUILIBRIUM;
+  private pulseStartIsochromats = EQUILIBRIUM_ISOCHROMATS;
   private pulseAngle = 0;
   private settingFromTissue = false;
 
@@ -135,7 +142,7 @@ export class RelaxationModel implements TModel {
       }
     };
 
-    // T2 can never exceed T1.
+    // The sim keeps T2 at or below T1, as in tissue. The theoretical limit is 2 T1.
     this.t1Property.lazyLink((t1) => {
       markCustom();
       if (this.t2Property.value > t1) {
@@ -161,13 +168,14 @@ export class RelaxationModel implements TModel {
   }
 
   /** Isochromat frequency offsets for the current T2 (rad/ms). */
-  public get isochromatOffsets(): number[] {
+  private get isochromatOffsets(): number[] {
     return isochromatOffsets(this.t2Property.value);
   }
 
   /** Starts an RF pulse of the current flip angle. */
   public applyPulse(): void {
     this.pulseStart = this.magnetization;
+    this.pulseStartIsochromats = this.isochromats;
     this.pulseAngle = toRadians(this.flipAngleProperty.value);
     this.pulseProgress = 0;
     this.pulseActiveProperty.value = true;
@@ -177,6 +185,7 @@ export class RelaxationModel implements TModel {
   /** Puts the magnetization back along the field and clears the curves. */
   public returnToEquilibrium(): void {
     this.magnetization = EQUILIBRIUM;
+    this.isochromats = EQUILIBRIUM_ISOCHROMATS;
     this.pulseTransverse = 0;
     this.pulseActiveProperty.value = false;
     this.tissueTime = null;
@@ -202,18 +211,22 @@ export class RelaxationModel implements TModel {
 
     if (this.pulseActiveProperty.value) {
       this.pulseProgress = Math.min(1, this.pulseProgress + h / RELAXATION.PULSE_DURATION);
-      this.magnetization = rotateAboutX(this.pulseStart, this.pulseAngle * this.pulseProgress);
+      const angle = this.pulseAngle * this.pulseProgress;
+      this.magnetization = rotateAboutX(this.pulseStart, angle);
+      this.isochromats = this.pulseStartIsochromats.map((spin) => rotateAboutX(spin, angle));
       if (this.pulseProgress >= 1) {
         this.pulseActiveProperty.value = false;
         this.tissueTime = 0;
-        this.isochromatBasePhase = Math.atan2(this.magnetization.y, this.magnetization.x);
         this.pulseTransverse = transverseMagnitude(this.magnetization);
         this.clearSamples();
         this.record();
       }
     } else if (this.tissueTime !== null) {
       const dtTissue = h * this.rate;
-      this.magnetization = relax(this.magnetization, dtTissue, this.t1Property.value, this.t2Property.value);
+      const t1 = this.t1Property.value;
+      const offsets = this.isochromatOffsets;
+      this.magnetization = relax(this.magnetization, dtTissue, t1, this.t2Property.value);
+      this.isochromats = this.isochromats.map((spin, k) => precessIsochromat(spin, dtTissue, t1, offsets[k] ?? 0));
       this.tissueTime += dtTissue;
       this.record();
     }
@@ -235,7 +248,6 @@ export class RelaxationModel implements TModel {
       this.samples.push({
         t: this.tissueTime,
         mz: this.magnetization.z,
-        mxy: transverseMagnitude(this.magnetization),
       });
       this.samplesVersion++;
     }

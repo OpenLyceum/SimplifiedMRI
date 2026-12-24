@@ -197,10 +197,7 @@ export class RelaxationScreenView extends ScreenView {
       accessibleName: a11y.equilibriumStringProperty,
       accessibleHelpText: a11y.equilibriumHelpStringProperty,
       maxTextWidth: CONTROL_WIDTH / 2 - RELAXATION_LAYOUT.BUTTON_TEXT_INSET,
-      listener: () => {
-        model.returnToEquilibrium();
-        this.sphere.clearTrail();
-      },
+      listener: () => model.returnToEquilibrium(),
     });
     const pulsePanel = new SimplifiedMRIPanel(
       new VBox({
@@ -266,7 +263,6 @@ export class RelaxationScreenView extends ScreenView {
       listener: () => {
         this.interruptSubtreeInput();
         model.reset();
-        this.reset();
       },
       right: bounds.maxX - SCREEN_VIEW_MARGIN,
       bottom: bounds.maxY - SCREEN_VIEW_MARGIN,
@@ -290,10 +286,6 @@ export class RelaxationScreenView extends ScreenView {
       equilibriumButton,
     ];
     this.pdomControlAreaNode.pdomOrder = [showPanel, timeControlNode, resetAllButton];
-  }
-
-  public reset(): void {
-    this.sphere.clearTrail();
   }
 
   public override step(_dt: number): void {

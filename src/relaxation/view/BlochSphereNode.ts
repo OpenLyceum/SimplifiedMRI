@@ -19,7 +19,7 @@ import { Line, Node, Path, RichText, Text } from "scenerystack/scenery";
 import { ArrowNode } from "scenerystack/scenery-phet";
 import SimplifiedMRIColors from "../../SimplifiedMRIColors.js";
 import { BLOCH_SPHERE, FONTS, RELAXATION } from "../../SimplifiedMRIConstants.js";
-import type { Magnetization } from "../model/blochPhysics.js";
+import { type Magnetization, transverseMagnitude } from "../model/blochPhysics.js";
 import type { RelaxationModel } from "../model/RelaxationModel.js";
 
 export class BlochSphereNode extends Node {
@@ -33,6 +33,9 @@ export class BlochSphereNode extends Node {
   private readonly xLabel: Text;
   private readonly yLabel: Text;
   private readonly trail: Vector2[] = [];
+
+  /** Model time (s) at the last redraw. */
+  private drawnTime = 0;
 
   public constructor(model: RelaxationModel, radius: number) {
     super();
@@ -129,6 +132,8 @@ export class BlochSphereNode extends Node {
     model.rotatingFrameProperty.link((rotating) => {
       this.xLabel.string = rotating ? "x′" : "x";
       this.yLabel.string = rotating ? "y′" : "y";
+      // Points recorded in the other frame do not belong on the same path.
+      this.trail.length = 0;
     });
 
     this.children = [
@@ -150,9 +155,9 @@ export class BlochSphereNode extends Node {
     this.update();
   }
 
-  /** Clears the tip trail (after a reset or a return to equilibrium). */
-  public clearTrail(): void {
-    this.trail.length = 0;
+  /** Number of points in the tip's trail. @internal For unit tests. */
+  public get trailLength(): number {
+    return this.trail.length;
   }
 
   /** Redraws from the model; called each frame. */
@@ -168,13 +173,18 @@ export class BlochSphereNode extends Node {
     const foot = this.project({ x: m.x, y: m.y, z: 0 });
     this.projectionPath.shape = new Shape().moveTo(0, 0).lineToPoint(foot).lineToPoint(tip);
 
-    // Trail of the tip.
-    if (model.timer.isPlayingProperty.value) {
+    // Trail of the tip: one point for each advance of the model's clock, whether by Play or
+    // Step Forward. At equilibrium there is no path, and an old one must not join the next.
+    const time = model.timer.timeProperty.value;
+    if (model.tissueTime === null && !model.pulseActiveProperty.value) {
+      this.trail.length = 0;
+    } else if (time !== this.drawnTime) {
       this.trail.push(tip);
       if (this.trail.length > BLOCH_SPHERE.TRAIL_LENGTH) {
         this.trail.shift();
       }
     }
+    this.drawnTime = time;
     const trailShape = new Shape();
     this.trail.forEach((point, i) => {
       if (i === 0) {
@@ -185,20 +195,15 @@ export class BlochSphereNode extends Node {
     });
     this.trailPath.shape = trailShape;
 
-    // Isochromats: each keeps unit length, fanning out from the transverse direction the
-    // pulse left behind, and tipped no further than that pulse tipped the net magnetization.
-    const transverse = Math.min(Math.sqrt(Math.max(0, 1 - m.z * m.z)), model.pulseTransverse);
+    // Isochromats: hidden until a first pulse has ended, while they all still lie along M,
+    // and whenever none has a visible transverse part. They stay in view through later pulses.
     const showSpins =
       model.tissueTime !== null &&
-      !model.pulseActiveProperty.value &&
-      transverse > BLOCH_SPHERE.MIN_TRANSVERSE_MAGNETIZATION;
+      model.isochromats.some((spin) => transverseMagnitude(spin) > BLOCH_SPHERE.MIN_TRANSVERSE_MAGNETIZATION);
     this.isochromatLayer.visible = model.isochromatsVisibleProperty.value && showSpins;
     if (this.isochromatLayer.visible) {
-      const offsets = model.isochromatOffsets;
-      const time = model.tissueTime ?? 0;
       this.isochromatArrows.forEach((arrow, k) => {
-        const angle = model.isochromatBasePhase + (offsets[k] ?? 0) * time + phase;
-        const point = this.project({ x: transverse * Math.cos(angle), y: transverse * Math.sin(angle), z: m.z });
+        const point = this.project(rotateAboutZ(model.isochromats[k] ?? model.magnetization, phase));
         arrow.setTailAndTip(0, 0, point.x, point.y);
       });
     }

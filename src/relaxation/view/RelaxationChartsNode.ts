@@ -152,28 +152,29 @@ export class RelaxationChartsNode extends VBox {
     const longWindow = this.model.longitudinalWindowProperty.value;
 
     const mz: Vector2[] = [];
-    const mxy: Vector2[] = [];
     for (const sample of this.model.samples) {
       if (sample.t <= longWindow) {
         mz.push(new Vector2(sample.t, sample.mz));
       }
-      if (sample.t <= shortWindow) {
-        mxy.push(new Vector2(sample.t, sample.mxy));
-      }
     }
-    // Resolve the display carrier on a fixed grid even when tissue time advances by
-    // more than one carrier period in a frame.
+    // Draw the envelope and the display carrier from the exact solution on one fixed grid,
+    // because tissue time can advance by more than T2 or a carrier period in a frame.
+    const mxy: Vector2[] = [];
     const signal: Vector2[] = [];
     if (signalEnd >= 0) {
       const omega = (2 * Math.PI * RELAXATION.SIGNAL_CYCLES) / shortWindow;
       const spacing = shortWindow / (RELAXATION.SIGNAL_CYCLES * RELAXATION_CHART.SIGNAL_SAMPLES_PER_CYCLE);
       const t2 = this.model.t2Property.value;
       const amplitude = this.model.pulseTransverse;
-      const point = (t: number): Vector2 => new Vector2(t, amplitude * Math.exp(-t / t2) * Math.cos(omega * t));
+      const addPoint = (t: number): void => {
+        const envelope = amplitude * Math.exp(-t / t2);
+        mxy.push(new Vector2(t, envelope));
+        signal.push(new Vector2(t, envelope * Math.cos(omega * t)));
+      };
       for (let i = 0; i * spacing < signalEnd; i++) {
-        signal.push(point(i * spacing));
+        addPoint(i * spacing);
       }
-      signal.push(point(signalEnd));
+      addPoint(signalEnd);
     }
     this.mzPlot.setDataSet(mz);
     this.mxyPlot.setDataSet(mxy);

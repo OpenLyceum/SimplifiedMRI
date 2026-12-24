@@ -67,6 +67,19 @@ export function isochromatOffsets(t2: number, count: number = RELAXATION.ISOCHRO
   return offsets;
 }
 
+/**
+ * Advances one illustrative spin by `dt` milliseconds: it turns about the field at its fixed
+ * `offset` (rad/ms) while its z part recovers with T1. Its transverse part does not decay with
+ * T2; it only shrinks as needed to keep the spin no longer than M0. The spins therefore show
+ * the reversible dephasing alone.
+ */
+export function precessIsochromat(spin: Magnetization, dt: number, t1: number, offset: number): Magnetization {
+  const z = 1 - (1 - spin.z) * Math.exp(-dt / t1);
+  const transverse = Math.min(transverseMagnitude(spin), Math.sqrt(Math.max(0, 1 - z * z)));
+  const angle = Math.atan2(spin.y, spin.x) + offset * dt;
+  return { x: transverse * Math.cos(angle), y: transverse * Math.sin(angle), z };
+}
+
 /** The smallest chart window from RELAXATION.WINDOW_CHOICES that holds `duration` (ms). */
 export function chooseWindow(duration: number): number {
   const choices = RELAXATION.WINDOW_CHOICES;
