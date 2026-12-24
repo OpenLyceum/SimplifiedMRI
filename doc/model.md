@@ -39,9 +39,12 @@ display precession while the frequency stays nonnegative.
 
 For detuning $\Delta f=f-f_0$, the line strength is
 $L=\exp[-(\Delta f)^2/(2\sigma^2)]$ with $\sigma=0.35$ MHz.
-The NMR indicator requires power above zero and $L\ge 0.5$. By default, releasing
-a frequency or main-field slider less than 1.5 MHz from centre resonance snaps it
-to resonance if the matching setting is in range. Preferences can disable snapping.
+The NMR indicator requires power above zero and $L\ge 0.5$. By default, dragging
+a frequency or main-field slider with the mouse or a finger and releasing it less than
+1.05 MHz ($3\sigma$) from resonance snaps it to resonance if the matching setting is in
+range. The field must also be within 3% of the matching field. Keyboard changes never snap,
+and nothing snaps while a gradient is on, because resonance then depends on position.
+Preferences can disable snapping.
 
 Each photon passing within 1.8 cm of a nucleus has one chance of interaction,
 with probability $0.6L$. An aligned nucleus absorbs the photon, flips to the higher
@@ -50,16 +53,19 @@ a second photon along the beam by stimulated emission. This cancels any pending 
 
 When a timer expires, the nucleus returns to the lower level and emits to the right
 at its **current local** frequency. Only these photons reach the MRI detector, 4.8 cm
-beyond the chamber. It reports arrivals in the preceding second.
+beyond the chamber. It reports the average rate over the preceding 5 s, so allow about that
+long after each change. At 50% power and the largest vertical gradient, the slice through the
+tumour sends about twice as many photons with the tumour as without it.
 
 The target aligned fraction is $0.5+0.4B_0/(3\,\mathrm T)$, rounded to a whole
 number of nuclei after multiplying by the sample size. Changing the main field or
 adding or removing the tumour rebalances the population. Thermal events flip one
 random spin toward the target or, at equality, increase the aligned count by one.
-They clear that spin's timer without emitting. Both waiting times use Gaussian draws
-with standard deviation half the nominal time and a floor of one tenth of it.
-The nominal delay is 0.83 s for relaxation and $1.67[1+5B_0/(3\,\mathrm T)]$ s
-between thermal events.
+They clear that spin's timer without emitting. The relaxation wait is exponential with
+mean 0.5 s, so an excited nucleus has the same chance of emitting at every moment and the
+emission rate levels off, rather than falling, as the power rises. The wait between thermal
+events is Gaussian with mean $1.67[1+5B_0/(3\,\mathrm T)]$ s, standard deviation half the
+mean and a floor of one tenth of it.
 
 ## Relaxation
 
@@ -90,7 +96,8 @@ at $T_1\ln 2$. A second pulse before recovery starts from a different vector.
 | Custom | 50–5000 | 10–3000 |
 
 Editing either time selects Custom, adjusts the other time if needed to keep
-$T_2\le T_1$, and returns the vector to equilibrium.
+$T_2\le T_1$, and returns the vector to equilibrium. That limit is a rule for tissue chosen
+for this simulation. The theoretical limit is $T_2\le 2T_1$.
 
 ## Changes from PhET's Java model
 
@@ -103,13 +110,18 @@ $T_2\le T_1$, and returns the vector to equilibrium.
 | Position-dependent collision probability and repeated overlap tests | Uniform peak probability and one trial per crossing reduce sensitivity to position and frame size. |
 | 45% aligned at zero field | Equal populations at zero field. The wider radio range also makes low-frequency nuclei accessible. |
 | Separate tumour grid | A 1.2 cm lattice skips occupied sites on the 2.4 cm head grid, increasing density without coincident nuclei. |
-| Periodic clearing of detector counts | A sliding window avoids abrupt resets. |
+| Periodic clearing of detector counts | A 5 s sliding average avoids abrupt resets and random swings that hide the tumour. |
+| Gaussian relaxation wait of mean 0.83 s | An exponential wait keeps the signal from falling at high power. A 0.5 s mean gives each slice a larger count. |
+| Snapping on every slider release | Only pointer drags snap, and only without a gradient, so small keyboard steps and slices near the centre stay reachable. |
 
 ## Simplifications and assumptions
 
 - The two-level population model exaggerates the proton excess at 3 T to 80%.
   The equilibrium excess $\tanh[h f_0/(2k_B T)]$ at 310 K is about $10^{-5}$.
   Individual random waits on these screens do not implement Bloch recovery.
+- Every nucleus has two levels. Only ¹H and ¹³C have spin ½; ¹⁴N has three levels, ²³Na,
+  ³³S and ⁶⁵Cu have four, and ¹⁷O has six. The lower level is always called aligned, although
+  ¹⁷O has negative $\gamma$ and its lowest level points against the field.
 - Photons move at 18 cm/s. Wave bands are spaced by $360/f$ cm for $f$ in MHz,
   limited to 2.2–18 cm. Display precession has magnitude $f_0/40$ turns/s.
   The detector counts idealized rays. There is no image reconstruction or tissue
@@ -118,8 +130,10 @@ $T_2\le T_1$, and returns the vector to equilibrium.
   playback. The signal is $M_{xy}(t)\cos(\omega t)$ with 12 cycles per transverse
   chart. Twelve illustrative isochromats use midpoint quantiles of a Lorentzian with
   angular-frequency half-width $1/T_2$. Their static offsets illustrate reversible
-  dephasing. The net vector and plots use intrinsic $T_2$ directly, independently
-  of the arrows.
+  dephasing. Each arrow keeps its own direction through every pulse, so a 180° pulse a time
+  $\tau$ after a 90° pulse brings them back together $\tau$ later, as in a spin echo. The net
+  vector and plots use intrinsic $T_2$ directly, independently of the arrows, so they show
+  no echo.
 
 ## References
 

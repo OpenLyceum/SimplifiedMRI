@@ -20,7 +20,8 @@ runs offline as a Progressive Web App.
   with the gap. Seven sample nuclei, including a mystery one to identify from its resonance.
 - **MRI.** A head full of hydrogen nuclei, horizontal and vertical gradient magnets, a detector
   that counts emitted photons, and a tumour of densely packed nuclei to add or remove. With a
-  gradient on, each frequency excites one slice; sweep it to find the tumour.
+  gradient on, each frequency excites one slice; sweep it, letting the
+  detector's five-second average settle at each step, to find the tumour.
 - **Relaxation** (new). A tissue's net magnetization on a sphere: apply a pulse of any flip
   angle and watch it nutate, precess and relax. Graphs of Mz recovering with T1 and |Mxy| (and
   the signal) decaying with T2; individual spins illustrate loss of transverse coherence. Six tissues with
@@ -32,7 +33,7 @@ runs offline as a Progressive Web App.
 - **Accessible:** every control works from the keyboard; live screen summaries and resonance
   announcements; keyboard-help dialogs. English, French and Spanish; default and projector
   colour profiles; installable PWA. A preference (or `?snapToResonance=false`) turns off PhET's
-  snap-to-resonance on slider release.
+  snap-to-resonance when a slider is dragged and released.
 
 ## Quick Start
 

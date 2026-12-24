@@ -33,6 +33,11 @@ locale so missing entries surface at compile time.
 - **Separate spin and display motion.** `Nucleus.step` uses semi-implicit Euler
   substeps of at most 1/120 s for a damped swing (spring 270 s⁻², damping 10.5 s⁻¹,
   kick 9 rad/s). The spin changes immediately. Reset keeps the precession phase.
+  If the field or the sample changes while the model is paused, `settle` turns the glyphs at once.
+- **Follow the model clock.** The wave bands and the trail on the sphere advance with
+  `timer.timeProperty`, not the play state, so Step Forward moves them too.
+- **Snap only from pointer drags.** The slider's `endDrag` also fires on key release.
+  `createNumberControl` ignores keyboard and interrupted drags before calling `endPointerDrag`.
 - **Release peak allocations.** `RadioWavesNode` pools incoming and emitted paths
   separately. `ResonanceScreenView.reset` clears both pools. `NucleiLayer` disposes
   the glyph subtree on removal so tumour toggling releases its paths too.
@@ -48,8 +53,12 @@ guard prevents preset assignments from selecting Custom through the slider liste
 Each graph uses the smallest available window covering five time constants, capped
 at 20,000 ms. The shared buffer accepts samples at least one six-hundredth of the
 shorter window apart until the longer window ends. This spacing does **not** cap
-the whole array at 600 entries. `RelaxationChartsNode` samples the signal analytically
+the whole array at 600 entries. `RelaxationChartsNode` samples the signal and its envelope analytically
 between frames to resolve its carrier at fast playback and short T2.
+
+`RelaxationModel.isochromats` holds each illustrative spin's vector. Pulses rotate the vectors
+and `precessIsochromat` turns them between pulses. The sphere clears its trail at equilibrium and
+when the frame changes.
 
 `BlochSphereNode` combines the isochromat toggle with the current display state.
 Assign visibility to the local layer. Binding its visibility directly to the toggle
@@ -67,7 +76,8 @@ slider snapping on NMR and MRI at launch.
 
 `tests/resonance.test.ts` exercises the seeded populations, geometry, field reversal,
 grazing encounters, local emission frequency, gradient selection, saturation,
-detector arrivals, snapping, tumour changes and glyph motion. `tests/relaxation.test.ts`
+detector rate against power, tumour contrast, snapping, tumour changes and glyph motion.
+`tests/resonanceView.test.ts` drives the sliders and Step Forward through the views. `tests/relaxation.test.ts`
 checks pulse rotations, composition of exact steps, inversion recovery, isochromat
-spread, window selection, repeated custom edits, coupled time limits and carrier
+spread, the spin echo, the trail, window selection, repeated custom edits, coupled time limits and carrier
 resolution between fast frames.
